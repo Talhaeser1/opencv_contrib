@@ -1463,8 +1463,8 @@ int BinaryDescriptor::EDLineDetector::EdgeDrawing( cv::Mat &image, EdgeChains &e
     pFirstPartEdgeY_ = new unsigned int[edgePixelArraySize];
     pSecondPartEdgeX_ = new unsigned int[edgePixelArraySize];
     pSecondPartEdgeY_ = new unsigned int[edgePixelArraySize];
-    pFirstPartEdgeS_ = new unsigned int[maxNumOfEdge];
-    pSecondPartEdgeS_ = new unsigned int[maxNumOfEdge];
+    pFirstPartEdgeS_ = new unsigned int[maxNumOfEdge + 1];
+    pSecondPartEdgeS_ = new unsigned int[maxNumOfEdge + 1];
     pAnchorX_ = new unsigned int[edgePixelArraySize];
     pAnchorY_ = new unsigned int[edgePixelArraySize];
   }
@@ -1503,8 +1503,12 @@ int BinaryDescriptor::EDLineDetector::EdgeDrawing( cv::Mat &image, EdgeChains &e
         if( pgImg[indexInArray] >= pgImg[indexInArray - imageWidth] + anchorThreshold_
             && pgImg[indexInArray] >= pgImg[indexInArray + imageWidth] + anchorThreshold_ )
         {       // (w,h) is accepted as an anchor
-          pAnchorX_[anchorsSize] = w;
-          pAnchorY_[anchorsSize++] = h;
+          if( anchorsSize < edgePixelArraySize )
+          {
+            pAnchorX_[anchorsSize] = w;
+            pAnchorY_[anchorsSize] = h;
+          }
+          anchorsSize++;
         }
       }
       else
@@ -1512,8 +1516,12 @@ int BinaryDescriptor::EDLineDetector::EdgeDrawing( cv::Mat &image, EdgeChains &e
         //gValue2 = pgImg[indexInArray];
         if( pgImg[indexInArray] >= pgImg[indexInArray - 1] + anchorThreshold_ && pgImg[indexInArray] >= pgImg[indexInArray + 1] + anchorThreshold_ )
         {       // (w,h) is accepted as an anchor
-          pAnchorX_[anchorsSize] = w;
-          pAnchorY_[anchorsSize++] = h;
+          if( anchorsSize < edgePixelArraySize )
+          {
+            pAnchorX_[anchorsSize] = w;
+            pAnchorY_[anchorsSize] = h;
+          }
+          anchorsSize++;
         }
       }
     }
@@ -1531,8 +1539,8 @@ int BinaryDescriptor::EDLineDetector::EdgeDrawing( cv::Mat &image, EdgeChains &e
   memset( pFirstPartEdgeY_, 0, edgePixelArraySize * sizeof(unsigned int) );
   memset( pSecondPartEdgeX_, 0, edgePixelArraySize * sizeof(unsigned int) );
   memset( pSecondPartEdgeY_, 0, edgePixelArraySize * sizeof(unsigned int) );
-  memset( pFirstPartEdgeS_, 0, maxNumOfEdge * sizeof(unsigned int) );
-  memset( pSecondPartEdgeS_, 0, maxNumOfEdge * sizeof(unsigned int) );
+  memset( pFirstPartEdgeS_, 0, ( maxNumOfEdge + 1 ) * sizeof(unsigned int) );
+  memset( pSecondPartEdgeS_, 0, ( maxNumOfEdge + 1 ) * sizeof(unsigned int) );
   unsigned int offsetPFirst = 0, offsetPSecond = 0;
   unsigned int offsetPS = 0;
 
@@ -1720,7 +1728,7 @@ int BinaryDescriptor::EDLineDetector::EdgeDrawing( cv::Mat &image, EdgeChains &e
       while ( pgImg[indexInArray] > 0 && !pEdgeImg[indexInArray] )
       {
         pEdgeImg[indexInArray] = 1;        // Mark this pixel as an edge pixel
-        if( offsetPFirst >= edgePixelArraySize ) break;
+        if( offsetPSecond >= edgePixelArraySize ) break;
         pSecondPartEdgeX_[offsetPSecond] = x;
         pSecondPartEdgeY_[offsetPSecond++] = y;
         shouldGoDirection = 0;        //unknown
@@ -2023,7 +2031,7 @@ int BinaryDescriptor::EDLineDetector::EdgeDrawing( cv::Mat &image, EdgeChains &e
       while ( pgImg[indexInArray] > 0 && !pEdgeImg[indexInArray] )
       {
         pEdgeImg[indexInArray] = 1;        // Mark this pixel as an edge pixel
-        if( offsetPFirst >= edgePixelArraySize ) break;
+        if( offsetPSecond >= edgePixelArraySize ) break;
         pSecondPartEdgeX_[offsetPSecond] = x;
         pSecondPartEdgeY_[offsetPSecond++] = y;
         shouldGoDirection = 0;        //unknown
@@ -2177,23 +2185,17 @@ int BinaryDescriptor::EDLineDetector::EdgeDrawing( cv::Mat &image, EdgeChains &e
     else
     {
       offsetPS++;
+      if( offsetPS > maxNumOfEdge )
+      {
+        std::cout << "Edge drawing Error: The total number of edges is larger than MaxNumOfEdge, "
+            "numofedge = " << offsetPS << ", MaxNumOfEdge=" << maxNumOfEdge << std::endl;
+        return -1;
+      }
     }
   }
   //store the last index
   pFirstPartEdgeS_[offsetPS] = offsetPFirst;
   pSecondPartEdgeS_[offsetPS] = offsetPSecond;
-  if( offsetPS > maxNumOfEdge )
-  {
-    std::cout << "Edge drawing Error: The total number of edges is larger than MaxNumOfEdge, "
-        "numofedge = " << offsetPS << ", MaxNumOfEdge=" << maxNumOfEdge << std::endl;
-    return -1;
-  }
-  if( offsetPFirst > edgePixelArraySize || offsetPSecond > edgePixelArraySize )
-  {
-    std::cout << "Edge drawing Error: The total number of edge pixels is larger than MaxNumOfEdgePixels, "
-        "numofedgePixel1 = " << offsetPFirst << ",  numofedgePixel2 = " << offsetPSecond << ", MaxNumOfEdgePixel=" << edgePixelArraySize << std::endl;
-    return -1;
-  }
   if( !(offsetPFirst && offsetPSecond) )
   {
       std::cout << "Edge drawing Error: lines not found" << std::endl;

@@ -337,4 +337,51 @@ TEST( BinaryDescriptor_Detector, regression )
   test.safe_run();
 }
 
+TEST( BinaryDescriptor_Detector, small_image )
+{
+  /* less than 100 pixels: the arrays of edge start indices were empty
+     (the out-of-bounds write is reported by AddressSanitizer) */
+  Mat image( 9, 9, CV_8UC1, Scalar::all( 0 ) );
+  image.colRange( 4, 9 ).setTo( 255 );
+  std::vector<KeyLine> keylines;
+  BinaryDescriptor::createBinaryDescriptor()->detect( image, keylines );
+  EXPECT_TRUE( keylines.empty() );
+}
+
+TEST( BinaryDescriptor_Detector, too_many_anchors )
+{
+  /* a line in every 4th row gives more anchors than the anchor array can hold,
+     detection must stop without writing past the array */
+  Mat image( 64, 64, CV_8UC1, Scalar::all( 0 ) );
+  for ( int y = 0; y < image.rows; y += 4 )
+    image.row( y ).setTo( 255 );
+  std::vector<KeyLine> keylines;
+  BinaryDescriptor::createBinaryDescriptor()->detect( image, keylines );
+  EXPECT_TRUE( keylines.empty() );
+}
+
+TEST( BinaryDescriptor_Detector, second_part_of_edge_chains )
+{
+  std::vector<KeyLine> keylines;
+
+  /* the first part of the edge chains fills its array; the second part
+     was cut at the same time because the wrong counter was checked */
+  Mat lines( 128, 128, CV_8UC1, Scalar::all( 0 ) );
+  for ( int x = -lines.cols; x < lines.cols; x += 4 )
+    line( lines, Point( x, 0 ), Point( x + lines.cols / 4, lines.rows - 1 ), Scalar::all( 255 ) );
+  BinaryDescriptor::createBinaryDescriptor()->detect( lines, keylines );
+  EXPECT_GE( keylines.size(), (size_t) 60 );
+
+  /* anchors appear only right of the step in each line, so most edge pixels
+     are stored in the second part (it was written past its array) */
+  Mat steps( 128, 128, CV_8UC1, Scalar::all( 0 ) );
+  for ( int y = 1; y + 1 < steps.rows; y += 6 )
+  {
+    steps.row( y ).colRange( 0, 115 ).setTo( 255 );
+    steps.row( y + 1 ).colRange( 115, 128 ).setTo( 255 );
+  }
+  BinaryDescriptor::createBinaryDescriptor()->detect( steps, keylines );
+  EXPECT_GE( keylines.size(), (size_t) 20 );
+}
+
 }} // namespace
