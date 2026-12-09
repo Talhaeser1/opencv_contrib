@@ -17,3 +17,4 @@ Extended Image Processing
 - Ridge Detection Filter
 - Binary morphology on run-length encoded images
 - Ellipse Detector
+- Generalized Histogram Thresholding
