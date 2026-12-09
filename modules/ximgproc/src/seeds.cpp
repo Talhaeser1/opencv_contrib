@@ -248,17 +248,27 @@ void SuperpixelSEEDSImpl::initialize(int num_superpixels, int num_levels)
         num_levels = 2;
     int num_superpixels_h = (int)sqrtf((float)num_superpixels * height / width);
     int num_superpixels_w = num_superpixels_h * width / height;
+    // at least 2 levels are used, so on level 1 a block must not be smaller than 1 pixel
+    num_superpixels_h = std::max(1, std::min(num_superpixels_h, height / 2));
+    num_superpixels_w = std::max(1, std::min(num_superpixels_w, width / 2));
     seeds_nr_levels = num_levels + 1;
     float seeds_wf, seeds_hf;
+    int seeds_w, seeds_h;
+    bool seeds_valid;
     do
     {
         --seeds_nr_levels;
         seeds_wf = (float)width / num_superpixels_w / (1<<(seeds_nr_levels-1));
         seeds_hf = (float)height / num_superpixels_h / (1<<(seeds_nr_levels-1));
-    } while( seeds_wf < 1.f || seeds_hf < 1.f );
-    int seeds_w = (int)ceil(seeds_wf);
-    int seeds_h = (int)ceil(seeds_hf);
-    CV_Assert(seeds_nr_levels > 0);
+        seeds_w = (int)ceil(seeds_wf);
+        seeds_h = (int)ceil(seeds_hf);
+        // blocks of at least 1 pixel and at least 1 block on the top level
+        seeds_valid = seeds_wf >= 1.f && seeds_hf >= 1.f &&
+                      ((width / seeds_w) >> (seeds_nr_levels - 1)) > 0 &&
+                      ((height / seeds_h) >> (seeds_nr_levels - 1)) > 0;
+    } while( !seeds_valid && seeds_nr_levels > 2 );
+    if( !seeds_valid )
+        CV_Error(Error::StsBadArg, cv::format("SuperpixelSEEDS: the image %dx%d is too small", width, height));
 
     seeds_top_level = seeds_nr_levels - 1;
     image_bins_mat = Mat(height, width, CV_32SC1);
