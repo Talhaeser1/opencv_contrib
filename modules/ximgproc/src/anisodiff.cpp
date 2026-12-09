@@ -223,7 +223,9 @@ static bool ocl_anisotropicDiffusion(InputArray src_, OutputArray dst_,
     for (int t = 0; t < niters; t++)
     {
         UMat src = temp0, dst = t == niters-1 ? dst0 : temp1;
-        copyMakeBorder(t == 0 ? src0 : src, temp0x, 1, 1, 1, 1, BORDER_REPLICATE);
+        // src is a submatrix of temp0x when t > 0: the border must be rewritten explicitly
+        const int borderType = t == 0 ? BORDER_REPLICATE : (BORDER_REPLICATE | BORDER_ISOLATED);
+        copyMakeBorder(t == 0 ? src0 : src, temp0x, 1, 1, 1, 1, borderType);
 
         k.args(ocl::KernelArg::ReadOnlyNoSize(src), ocl::KernelArg::WriteOnly(dst),
                ocl::KernelArg::PtrReadOnly(uexptab), alpha);
@@ -256,10 +258,10 @@ void anisotropicDiffusion(InputArray src_, OutputArray dst_, float alpha, float 
     const int cn = 3;
     float sigma = K * cn * 255.f;
     float isigma2 = 1 / (sigma * sigma);
-    std::vector<float> exptab_(255*3);
+    std::vector<float> exptab_(255*3 + 1);
     float* exptab = &exptab_[0];
 
-    for( int k = 0; k < 255*3; k++ )
+    for( int k = 0; k <= 255*3; k++ )
         exptab[k] = std::exp(-k*k*isigma2);
 
     dst_.create(src_.size(), type);
@@ -279,7 +281,9 @@ void anisotropicDiffusion(InputArray src_, OutputArray dst_, float alpha, float 
     for (int t = 0; t < niters; t++)
     {
         Mat src = temp0, dst = t == niters-1 ? dst0 : temp1;
-        copyMakeBorder(t == 0 ? src0 : src, temp0x, 1, 1, 1, 1, BORDER_REPLICATE);
+        // src is a submatrix of temp0x when t > 0: the border must be rewritten explicitly
+        const int borderType = t == 0 ? BORDER_REPLICATE : (BORDER_REPLICATE | BORDER_ISOLATED);
+        copyMakeBorder(t == 0 ? src0 : src, temp0x, 1, 1, 1, 1, borderType);
 
         ADBody body(&src, &dst, exptab, alpha);
         parallel_for_(Range(0, rows), body, 8);
